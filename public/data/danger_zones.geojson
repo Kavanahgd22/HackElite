@@ -1,0 +1,133 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "risk_level": "high", "name": "Assam Flood-prone Region" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [92.0, 26.0],
+            [92.5, 26.0],
+            [92.5, 26.5],
+            [92.0, 26.5],
+            [92.0, 26.0]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "risk_level": "high", "name": "Sikkim Landslide-prone" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [88.0, 27.0],
+            [88.5, 27.0],
+            [88.5, 27.5],
+            [88.0, 27.5],
+            [88.0, 27.0]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "risk_level": "medium", "name": "West Bengal Coastal Zone" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [87.5, 21.0],
+            [88.0, 21.0],
+            [88.0, 22.5],
+            [87.5, 22.5],
+            [87.5, 21.0]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "risk_level": "medium", "name": "Kerala Coastal/Monsoon Area" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [75.0, 10.0],
+            [76.0, 10.0],
+            [76.0, 11.5],
+            [75.0, 11.5],
+            [75.0, 10.0]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "risk_level": "low", "name": "Rajasthan Desert Region" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [72.0, 26.0],
+            [73.5, 26.0],
+            [73.5, 28.0],
+            [72.0, 28.0],
+            [72.0, 26.0]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "risk_level": "low", "name": "Himachal Pradesh Non-Landslide Regions" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [76.0, 31.0],
+            [77.5, 31.0],
+            [77.5, 32.5],
+            [76.0, 32.5],
+            [76.0, 31.0]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "risk_level": "high", "name": "Mumbai Flood-Monsoon Zone" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [72.7, 18.9],
+            [73.1, 18.9],
+            [73.1, 19.3],
+            [72.7, 19.3],
+            [72.7, 18.9]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "risk_level": "medium", "name": "Tamil Nadu Coastal Hills" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [78.0, 10.5],
+            [79.5, 10.5],
+            [79.5, 12.0],
+            [78.0, 12.0],
+            [78.0, 10.5]
+          ]
+        ]
+      }
+    }
+  ]
+}

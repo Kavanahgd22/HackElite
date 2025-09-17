@@ -1,0 +1,103 @@
+/* src/components/Dashboard.css */
+
+/* Navbar buttons */
+.navbar-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #4b5563; /* gray-700 */
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.navbar-btn:hover {
+  color: #3b82f6; /* blue-500 */
+  transform: translateY(-2px);
+}
+
+/* Skeleton loader animation */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.animate-pulse {
+  animation: pulse 1.5s infinite;
+}
+
+/* StatCard hover shadow */
+.stat-card:hover {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  transform: scale(1.05);
+  transition: all 0.3s ease;
+}
+
+/* Dark mode overrides */
+.dark {
+  --bg-primary: #1f2937; /* gray-900 */
+  --bg-secondary: #111827; /* gray-950 */
+  --text-primary: #f9fafb; /* gray-50 */
+  --text-secondary: #9ca3af; /* gray-400 */
+}
+
+/* Map container */
+.leaflet-container {
+  border-radius: 1rem;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+  transition: all 0.3s ease;
+}
+
+/* Alerts panel */
+.alerts-panel {
+  background-color: #ffffff;
+  border-radius: 1rem;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  padding: 1rem;
+  transition: background-color 0.3s ease;
+}
+
+.dark .alerts-panel {
+  background-color: #111827;
+  color: #f9fafb;
+}
+
+/* Buttons inside alerts panel */
+.alert-btn {
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.alert-btn-file {
+  background-color: #ef4444; /* red-500 */
+  color: #ffffff;
+}
+
+.alert-btn-file:hover {
+  background-color: #dc2626; /* red-600 */
+}
+
+.alert-btn-contact {
+  background-color: #f59e0b; /* amber-500 */
+  color: #ffffff;
+}
+
+.alert-btn-contact:hover {
+  background-color: #d97706; /* amber-600 */
+}
+
+.alert-btn-emergency {
+  background-color: #3b82f6; /* blue-500 */
+  color: #ffffff;
+}
+
+.alert-btn-emergency:hover {
+  background-color: #2563eb; /* blue-600 */
+}
