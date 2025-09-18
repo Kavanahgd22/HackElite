@@ -132,7 +132,6 @@ MongoDB (Atlas: touristDB)
 Frontend: http://localhost:5173
 🚧 Roadmap
 
-    📲 SMS/WhatsApp alerts (Meta Cloud API or Firebase)
 
     🗺️ Heatmap of tourists
 
