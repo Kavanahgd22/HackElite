@@ -1,6 +1,24 @@
+// src/components/AlertsPanel.tsx
 import React, { useEffect, useState, useRef } from "react";
 import { AlertTriangle, CheckCircle } from "lucide-react";
-import { Alert as AlertType } from "../types";
+
+export interface AlertType {
+  id: string;
+  message: string;
+  latitude: number | null;
+  longitude: number | null;
+  type: "high_risk" | "medium_risk" | "low_risk";
+  created_at: Date;
+  place: string;
+  risk_score: number;
+  userProfile?: {
+    name: string;
+    phone: string;
+    email?: string;
+    nationality?: string;
+    digitalId?: string;
+  };
+}
 
 interface AlertsPanelProps {
   onAlertClick: (alert: AlertType) => void;
@@ -33,24 +51,29 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({ onAlertClick, darkMode }) => 
   const ws = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    // Fetch initial alerts from backend
     const fetchAlerts = async () => {
       try {
         const res = await fetch("http://localhost:8000/api/alerts");
         const data = await res.json();
-        const formattedAlerts = data.map((alert: any) => ({
-          id: alert.id || alert._id,
+
+        const formattedAlerts: AlertType[] = data.map((alert: any) => ({
+          id: alert._id,
           message: alert.message,
-          latitude: alert.latitude,
-          longitude: alert.longitude,
-          type: alert.type || "high_risk",
-          created_at: alert.created_at,
-          tourist_id: alert.tourist_id,
-          tourist_name: alert.tourist_name || "Unknown",
-          tourist_email: alert.tourist_email,
-          tourist_phone: alert.tourist_phone,
-          tourist_nationality: alert.tourist_nationality,
+          latitude: alert.location?.latitude || null,
+          longitude: alert.location?.longitude || null,
+          type: alert.level || alert.type || "high_risk",
+          created_at: alert.created_at ? new Date(alert.created_at) : new Date(),
+          place: alert.place || `${alert.location?.latitude}, ${alert.location?.longitude}`,
+          risk_score: alert.risk_score || 50,
+          userProfile: alert.userProfile || {
+            name: alert.tourist_name || "Unknown",
+            phone: alert.tourist_phone || "",
+            email: alert.tourist_email || "",
+            nationality: alert.tourist_nationality || "",
+            digitalId: alert.tourist_id || "",
+          },
         }));
+
         setAlerts(formattedAlerts);
       } catch (err) {
         console.error("❌ Failed to fetch alerts:", err);
@@ -59,31 +82,34 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({ onAlertClick, darkMode }) => 
 
     fetchAlerts();
 
-    // WebSocket connection for live alerts
+    // WebSocket for real-time updates
     ws.current = new WebSocket("ws://localhost:8000/ws");
     ws.current.onmessage = (event) => {
       const data = JSON.parse(event.data);
       if (data.type === "new_alert") {
+        const alert = data.alert;
         const sosAlert: AlertType = {
-          id: data.alert.id || data.alert._id,
-          message: data.alert.message,
-          latitude: data.alert.latitude,
-          longitude: data.alert.longitude,
-          type: data.alert.type || "high_risk",
-          created_at: data.alert.created_at,
-          tourist_id: data.alert.tourist_id,
-          tourist_name: data.alert.tourist_name || "Unknown",
-          tourist_email: data.alert.tourist_email,
-          tourist_phone: data.alert.tourist_phone,
-          tourist_nationality: data.alert.tourist_nationality,
+          id: alert._id,
+          message: alert.message,
+          latitude: alert.location?.latitude || null,
+          longitude: alert.location?.longitude || null,
+          type: alert.level || alert.type || "high_risk",
+          created_at: alert.created_at ? new Date(alert.created_at) : new Date(),
+          place: alert.place || `${alert.location?.latitude}, ${alert.location?.longitude}`,
+          risk_score: alert.risk_score || 50,
+          userProfile: alert.userProfile || {
+            name: alert.tourist_name || "Unknown",
+            phone: alert.tourist_phone || "",
+            email: alert.tourist_email || "",
+            nationality: alert.tourist_nationality || "",
+            digitalId: alert.tourist_id || "",
+          },
         };
         setAlerts((prev) => [sosAlert, ...prev]);
       }
     };
 
-    return () => {
-      ws.current?.close();
-    };
+    return () => ws.current?.close();
   }, []);
 
   return (
@@ -96,6 +122,7 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({ onAlertClick, darkMode }) => 
         <AlertTriangle className="h-5 w-5 mr-2 text-red-500" />
         Active Alerts ({alerts.length})
       </h2>
+
       {alerts.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-full text-gray-400">
           <CheckCircle className="h-12 w-12 text-green-500 mb-2" />
@@ -114,23 +141,25 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({ onAlertClick, darkMode }) => 
             >
               <div className="flex flex-col">
                 <p className="text-sm font-semibold">
-                  {alert.type.replace("_", " ")} – {alert.tourist_name}
+                  {alert.type.replace("_", " ")} – {alert.userProfile?.name}
                 </p>
-                {alert.tourist_email && (
-                  <p className="text-xs text-gray-500">{alert.tourist_email}</p>
+                {alert.userProfile?.email && (
+                  <p className="text-xs text-gray-500">{alert.userProfile.email}</p>
                 )}
-                {alert.tourist_phone && (
-                  <p className="text-xs text-gray-500">{alert.tourist_phone}</p>
+                {alert.userProfile?.phone && (
+                  <p className="text-xs text-gray-500">{alert.userProfile.phone}</p>
                 )}
-                {alert.tourist_nationality && (
+                {alert.userProfile?.nationality && (
                   <p className="text-xs text-gray-500">
-                    Nationality: {alert.tourist_nationality}
+                    Nationality: {alert.userProfile.nationality}
                   </p>
                 )}
-                <p className="text-sm mt-1">{alert.message}</p>
-                <p className="text-xs mt-1">
-                  {new Date(alert.created_at).toLocaleString()}
+                <p className="text-xs text-gray-500">Place: {alert.place}</p>
+                <p className="text-xs text-gray-500">
+                  SafeScore: {alert.risk_score} / 100
                 </p>
+                <p className="text-sm mt-1">{alert.message}</p>
+                <p className="text-xs mt-1">{alert.created_at.toLocaleString()}</p>
               </div>
             </div>
           ))}

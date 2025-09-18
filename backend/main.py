@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, Depends, File, UploadFile, WebSocket, WebSocketDisconnect, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import create_engine, Column, Integer, String, DateTime
+from sqlalchemy import create_engine, Column, Integer, String, DateTime, Text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker, Session
 from pydantic import BaseModel
@@ -13,6 +13,8 @@ import os
 import uuid
 import json
 from motor.motor_asyncio import AsyncIOMotorClient
+from bson import ObjectId
+from contextlib import asynccontextmanager
 
 # ------------------- SQLITE SETUP -------------------
 SQLITE_DB_URL = "sqlite:///./tourist_tracking.db"
@@ -32,14 +34,22 @@ class User(Base):
     passcode = Column(String(255), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
-# ------------------- MONGODB SETUP -------------------
+class FIR(Base):
+    __tablename__ = "firs"
+    id = Column(Integer, primary_key=True, index=True)
+    complainant_name = Column(String(100), nullable=False)
+    accused_name = Column(String(100), nullable=True)
+    description = Column(Text, nullable=False)
+    location = Column(String(200), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 # ------------------- MONGODB SETUP -------------------
 MONGO_URI = os.getenv(
     "MONGO_URI",
     "mongodb+srv://tourist_admin:Thanu193@cluster0.iqakafz.mongodb.net/touristDB?retryWrites=true&w=majority&appName=Cluster0"
 )
+DB_NAME = "touristDB"
 
-DB_NAME = "touristDB"  # use same DB as mobile backend
 try:
     mongo_client = AsyncIOMotorClient(MONGO_URI)
     mongo_db = mongo_client[DB_NAME]
@@ -47,12 +57,10 @@ try:
     tourists_collection = mongo_db["tourists"]
     alerts_collection = mongo_db["alerts"]
     risk_zones_collection = mongo_db["risk_zones"]
-    firs_collection = mongo_db["firs"]
 
     print("✅ Connected to MongoDB Atlas (Python backend)")
 except Exception as e:
     print("❌ MongoDB connection failed:", e)
-
 
 # ------------------- PYDANTIC MODELS -------------------
 class UserLogin(BaseModel):
@@ -73,6 +81,25 @@ class AlertCreate(BaseModel):
     message: str
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+
+class FIRCreate(BaseModel):
+    tourist_id: str
+    name: str
+    place: str
+    safescore: int
+    description: str    
+
+# ------------------- EMERGENCY JSON MODELS -------------------
+class EmergencyRequest(BaseModel):
+    alert_id: str
+    tourist_id: Optional[str] = None
+    name: str
+    phone: str
+
+class NotifyContactsRequest(BaseModel):
+    alert_id: str
+    contacts: List[str]
+    tourist_name: str
 
 # ------------------- WEBSOCKET MANAGER -------------------
 class ConnectionManager:
@@ -118,12 +145,9 @@ def generate_passcode() -> str:
     return ''.join(random.choices(string.ascii_uppercase + string.digits, k=8))
 
 # ------------------- FASTAPI APP -------------------
-from contextlib import asynccontextmanager
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
-    # test Mongo connection
     try:
         info = await mongo_client.admin.command("ping")
         print("✅ MongoDB connected:", info)
@@ -225,9 +249,34 @@ async def get_tourist_details(tourist_id: str):
     tourist["_id"] = str(tourist["_id"])
     return tourist
 
-# --- MongoDB: Alerts ---
-from bson import ObjectId
+# --- SQLite: FIRs ---
+@app.post("/api/fir")
+async def create_fir(fir: FIRCreate, db: Session = Depends(get_db)):
+    new_fir = FIR(
+        complainant_name=fir.name,
+        accused_name=None,
+        description=fir.description,
+        location=fir.place
+    )
+    db.add(new_fir)
+    db.commit()
+    db.refresh(new_fir)
 
+    return {
+        "message": "FIR filed successfully",
+        "id": new_fir.id,
+        "complainant_name": new_fir.complainant_name,
+        "description": new_fir.description,
+        "location": new_fir.location,
+        "created_at": new_fir.created_at
+    }
+
+@app.get("/api/fir")
+async def get_firs(db: Session = Depends(get_db)):
+    firs = db.query(FIR).order_by(FIR.created_at.desc()).all()
+    return firs
+
+# --- MongoDB: Alerts ---
 @app.post("/api/alerts")
 async def create_alert(alert: AlertCreate):
     alert_data = {
@@ -238,21 +287,21 @@ async def create_alert(alert: AlertCreate):
     result = await alerts_collection.insert_one(alert_data)
     alert_data["_id"] = str(result.inserted_id)
 
-    # attach tourist info if exists
     if alert.tourist_id:
         try:
             tourist = await tourists_collection.find_one({"_id": ObjectId(alert.tourist_id)})
             if tourist:
-                alert_data["tourist_name"] = tourist.get("name", "Unknown")
-                alert_data["tourist_email"] = tourist.get("email")
-                alert_data["tourist_phone"] = tourist.get("phone")
-                alert_data["tourist_nationality"] = tourist.get("nationality")
-        except Exception:
-            alert_data["tourist_name"] = "Unknown"
+                alert_data["tourist_name"] = tourist.get("name", "")
+                alert_data["tourist_email"] = tourist.get("email", "")
+                alert_data["tourist_phone"] = tourist.get("phone", "")
+                alert_data["tourist_nationality"] = tourist.get("nationality", "")
+            else:
+                alert_data["tourist_name"] = f"Tourist not found (id={alert.tourist_id})"
+        except Exception as e:
+            alert_data["tourist_name"] = f"Lookup error: {str(e)}"
 
     await manager.broadcast({"type": "new_alert", "alert": alert_data})
     return alert_data
-
 
 @app.get("/api/alerts")
 async def get_alerts():
@@ -260,24 +309,31 @@ async def get_alerts():
     alerts = []
     async for a in alerts_cursor:
         a["_id"] = str(a["_id"])
-
-        # enrich with tourist details
         if a.get("tourist_id"):
             try:
                 tourist = await tourists_collection.find_one({"_id": ObjectId(a["tourist_id"])})
                 if tourist:
                     a["tourist_name"] = tourist.get("name", "Unknown")
-                    a["tourist_email"] = tourist.get("email")
-                    a["tourist_phone"] = tourist.get("phone")
-                    a["tourist_nationality"] = tourist.get("nationality")
+                    a["tourist_email"] = tourist.get("email", "")
+                    a["tourist_phone"] = tourist.get("phone", "")
+                    a["tourist_nationality"] = tourist.get("nationality", "")
             except Exception:
                 a["tourist_name"] = "Unknown"
         else:
             a["tourist_name"] = "Unknown"
 
+        if isinstance(a.get("location"), dict):
+            a["place"] = f"{a['location'].get('latitude')}, {a['location'].get('longitude')}"
+        else:
+            try:
+                loc = json.loads(a.get("location", "{}"))
+                a["place"] = f"{loc.get('latitude')}, {loc.get('longitude')}"
+            except:
+                a["place"] = "Unknown"
+
+        a["risk_score"] = a.get("risk_score", 50)
         alerts.append(a)
     return alerts
-
 
 # --- MongoDB: Risk Zones ---
 @app.get("/api/risk-zones")
@@ -296,6 +352,7 @@ async def websocket_endpoint(websocket: WebSocket):
             await websocket.receive_text()
     except WebSocketDisconnect:
         manager.disconnect(websocket)
+
 
 # ------------------- ENTRYPOINT -------------------
 if __name__ == "__main__":

@@ -7,12 +7,16 @@ import axios from "axios";
 
 interface Alert {
   _id: string;
-  type: string;
-  message: string;
-  latitude?: number;
-  longitude?: number;
-  created_at: string;
-  status: string;
+  reason?: string;
+  message?: string;
+  location: any;
+  timestamp: string;
+  userProfile?: {
+    name: string;
+    phone: string;
+    emergencyContacts: string[];
+    digitalId: string;
+  };
 }
 
 // 🔴 Custom red marker icon
@@ -35,14 +39,22 @@ const MapView: React.FC = () => {
       try {
         const res = await axios.get("http://localhost:8000/api/alerts");
 
-        console.log("🚨 Alerts from backend:", res.data);
+        // Normalize location for consistency
+        const normalized = res.data.map((a: any) => {
+          let loc = a.location;
 
-        // ✅ Normalize backend data so frontend always has latitude & longitude
-        const normalized = res.data.map((a: any) => ({
-          ...a,
-          latitude: a.latitude ?? a.location?.latitude,
-          longitude: a.longitude ?? a.location?.longitude,
-        }));
+          // If stored as JSON string → parse
+          if (typeof loc === "string") {
+            try {
+              loc = JSON.parse(loc);
+            } catch (e) {
+              console.error("Invalid location format:", loc);
+              loc = null;
+            }
+          }
+
+          return { ...a, location: loc };
+        });
 
         setAlerts(normalized);
       } catch (err) {
@@ -67,22 +79,27 @@ const MapView: React.FC = () => {
           attribution="&copy; OpenStreetMap contributors"
         />
 
-        {/* ✅ Show red markers only if valid coords */}
+        {/* ✅ Show red markers with popups */}
         {alerts.map(
           (alert) =>
-            alert.latitude &&
-            alert.longitude && (
+            alert.location &&
+            alert.location.latitude &&
+            alert.location.longitude && (
               <Marker
                 key={alert._id}
-                position={[alert.latitude, alert.longitude]}
+                position={[alert.location.latitude, alert.location.longitude]}
                 icon={RedIcon}
               >
                 <Popup>
-                  <strong>{alert.type}</strong>
-                  <p>{alert.message}</p>
-                  <small>
-                    {new Date(alert.created_at).toLocaleString()}
-                  </small>
+                  <strong>🚨 {alert.reason || alert.message}</strong>
+                  <br />
+                  🧑 <b>{alert.userProfile?.name || "Unknown"}</b>
+                  <br />
+                  📞 {alert.userProfile?.phone}
+                  <br />
+                  📅 {new Date(alert.timestamp).toLocaleString()}
+                  <br />
+                  🆔 {alert.userProfile?.digitalId}
                 </Popup>
               </Marker>
             )
